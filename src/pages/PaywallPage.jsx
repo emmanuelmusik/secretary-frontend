@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { api } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { useI18n } from '../i18n/index.jsx';
@@ -28,6 +29,7 @@ export default function PaywallPage() {
   const [detail, setDetail] = useState('');
   const [diag, setDiag] = useState([]); // live self-test lines shown when plans fail to load
   const canBuy = purchasesAvailable();
+  const isAndroid = Capacitor.getPlatform() === 'android';
 
   useEffect(() => {
     api.getUsage().then(setUsage).catch(() => {});
@@ -36,7 +38,9 @@ export default function PaywallPage() {
     Promise.race([initPurchases(user?.id).then(loadPlans), timeout])
       .then((list) => setPlans(list))
       .catch((err) => {
-        setPlans([]); setError(t('paywall.plans_failed')); setDetail(String(err?.message || err || '').slice(0, 300));
+        setPlans([]);
+        if (Capacitor.getPlatform() === 'android') { setError(t('paywall.plans_failed_android')); return; } // friendly message only, no raw error
+        setError(t('paywall.plans_failed')); setDetail(String(err?.message || err || '').slice(0, 300));
         runDiagnostics((line, done) => setDiag((prev) => (done ? [...prev.filter((l) => !l.startsWith(line.split(':')[0] + ':')), line] : [...prev, line])), user?.id);
       });
   }, []);
@@ -63,7 +67,7 @@ export default function PaywallPage() {
         if (await waitForPro()) setMessage(t('paywall.thanks'));
       }
     } catch {
-      setError(t('paywall.purchase_failed'));
+      setError(t(isAndroid ? 'paywall.purchase_failed_android' : 'paywall.purchase_failed'));
     } finally {
       setBusy(false);
     }
@@ -76,7 +80,7 @@ export default function PaywallPage() {
       setMessage(t('paywall.activating'));
       setMessage((await waitForPro()) ? t('paywall.restored') : t('paywall.nothing_restored'));
     } catch {
-      setError(t('paywall.purchase_failed'));
+      setError(t(isAndroid ? 'paywall.purchase_failed_android' : 'paywall.purchase_failed'));
     } finally {
       setBusy(false);
     }
@@ -143,7 +147,7 @@ export default function PaywallPage() {
         <button type="button" className="link-button" onClick={handleRestore} disabled={busy}>{t('paywall.restore')}</button>
       )}
 
-      <p className="paywall-legal">{t('paywall.auto_renew')}</p>
+      <p className="paywall-legal">{t(isAndroid ? 'paywall.auto_renew_android' : 'paywall.auto_renew')}</p>
       <p className="paywall-links">
         <a href={TERMS_URL} target="_blank" rel="noreferrer">{t('paywall.terms')}</a>
         {' · '}
